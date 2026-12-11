@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>학원 출결 도우미</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-900: #0f3d2a;
+    --green-700: #1d7a4b;
+    --green-500: #2fa56a;
+    --green-100: #e3f4ea;
+    --bg: #f3f8f5;
+    --surface: #ffffff;
+    --ink: #17261e;
+    --ink-soft: #5b6e63;
+    --line: #d5e4db;
+    --danger: #b3382c;
+    --danger-bg: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Nanum Gothic", "NanumGothic", "나눔고딕", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .hidden { display: none !important; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 3px solid var(--green-500); outline-offset: 2px; }
+
+  /* ---------- 로딩 화면 ---------- */
+  #loading {
+    position: fixed; inset: 0; z-index: 40;
+    background: var(--green-700);
+    color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px;
+  }
+  #loading .loading-brand { font-size: 26px; font-weight: 800; margin: 0; }
+  #loading .spinner {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 5px solid rgba(255,255,255,.3);
+    border-top-color: #fff;
+  }
+  #loading .loading-text { margin: 0; font-size: 15px; opacity: .92; }
+  @media (prefers-reduced-motion: no-preference) {
+    #loading .spinner { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  }
+
+  /* ---------- 인증 화면 ---------- */
+  #auth-view {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px 16px;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  .brand {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--green-900);
+    margin: 0 0 4px;
+  }
+  .brand-sub { margin: 0 0 24px; color: var(--ink-soft); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .tabs { display: flex; gap: 4px; background: var(--green-100); padding: 4px; border-radius: 10px; margin-bottom: 18px; }
+  .tab {
+    flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 8px;
+    color: var(--green-900); font-weight: 600; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(15,61,42,.18); }
+
+  label.field { display: block; margin-bottom: 14px; font-weight: 600; font-size: 14px; }
+  label.field input {
+    display: block; width: 100%; margin-top: 6px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fbfdfc; font-weight: 400;
+  }
+  label.field input:focus { border-color: var(--green-500); }
+
+  .btn {
+    display: block; width: 100%; border: 0; cursor: pointer;
+    background: var(--green-700); color: #fff; font-weight: 700;
+    padding: 13px; border-radius: 10px;
+  }
+  .btn:hover { background: var(--green-900); }
+  .btn.ghost { background: var(--green-100); color: var(--green-900); }
+  .btn.ghost:hover { background: #cfeadb; }
+  .btn.danger { background: var(--danger-bg); color: var(--danger); }
+  .btn.danger:hover { background: #f8d7d3; }
+  .btn.danger-solid { background: var(--danger); color: #fff; }
+  .btn.danger-solid:hover { background: #8f2b21; }
+  .btn + .btn { margin-top: 10px; }
+
+  .error { color: var(--danger); font-size: 14px; min-height: 22px; margin: 0 0 10px; }
+
+  /* 개인정보 동의 */
+  .consent { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px; background: #fbfdfc; }
+  .consent-row { display: flex; align-items: center; gap: 10px; }
+  .consent-row input { width: 20px; height: 20px; accent-color: var(--green-700); flex: none; }
+  .consent-row label { flex: 1; font-size: 14px; font-weight: 600; }
+  .more-btn {
+    border: 0; background: transparent; color: var(--green-700); font-weight: 700;
+    cursor: pointer; padding: 4px 6px; text-decoration: underline;
+  }
+  .consent-body {
+    margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+    font-size: 13px; color: var(--ink-soft); max-height: 220px; overflow-y: auto;
+  }
+  .consent-body h4 { margin: 10px 0 2px; color: var(--ink); font-size: 13px; }
+  .consent-body h4:first-child { margin-top: 0; }
+  .consent-body p, .consent-body ul { margin: 0; padding-left: 0; }
+  .consent-body ul { padding-left: 18px; }
+
+  /* ---------- 상단 바 ---------- */
+  header.top {
+    background: var(--green-700); color: #fff;
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  header.top.admin { background: var(--green-900); }
+  header.top h1 { margin: 0; font-size: 20px; }
+  header.top span { font-size: 13px; opacity: .9; display: block; }
+  .top-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .top-btn {
+    border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff;
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+  .top-btn:hover { background: rgba(255,255,255,.15); }
+
+  main { max-width: 520px; margin: 0 auto; padding: 16px; }
+  .list-title { margin: 22px 0 10px; font-size: 15px; color: var(--ink-soft); font-weight: 700; }
+  .student {
+    width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin-bottom: 10px; cursor: pointer;
+  }
+  .student:hover { border-color: var(--green-500); }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; flex: none;
+    background: var(--green-100); color: var(--green-900);
+    display: grid; place-items: center; font-weight: 800;
+  }
+  .student .name { font-weight: 700; }
+  .student .phones { font-size: 13px; color: var(--ink-soft); }
+  .empty {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 28px 16px;
+    text-align: center; color: var(--ink-soft);
+  }
+
+  /* ---------- 관리자 모드 ---------- */
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px; text-align: center;
+  }
+  .stat b { display: block; font-size: 22px; color: var(--green-700); }
+  .stat span { font-size: 12px; color: var(--ink-soft); }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+  .log-item {
+    background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--green-500);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .log-item.contact { border-left-color: #d49a1a; }
+  .log-item.account { border-left-color: #5b6e63; }
+  .log-time { font-size: 12px; color: var(--ink-soft); }
+  .log-text { font-size: 15px; }
+  .mini-student {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; margin-bottom: 6px; font-size: 14px;
+  }
+  .mini-student span { color: var(--ink-soft); font-size: 13px; }
+
+  /* ---------- 검색 / 출결 표시 ---------- */
+  .search {
+    display: block; width: 100%; margin-top: 12px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  }
+  .search:focus { border-color: var(--green-500); }
+  .student .grow { flex: 1; min-width: 0; }
+  .memo { font-size: 13px; color: var(--green-700); margin: 0; }
+  .pill {
+    flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: var(--green-100); color: var(--green-900);
+  }
+  .pill.out { background: #ececec; color: #555; }
+  .att-item {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .att-item .in { color: var(--green-700); font-weight: 700; }
+  .att-item .out { color: #666; font-weight: 700; }
+
+  /* ---------- 모달 ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15,61,42,.45);
+    display: flex; align-items: flex-end; justify-content: center; z-index: 10;
+  }
+  .sheet {
+    background: var(--surface); width: 100%; max-width: 520px;
+    border-radius: 18px 18px 0 0; padding: 20px; max-height: 92vh; overflow-y: auto;
+  }
+  .sheet h2 { margin: 0 0 14px; font-size: 18px; color: var(--green-900); }
+  .sheet .section-label { font-size: 13px; color: var(--ink-soft); font-weight: 700; margin: 14px 0 6px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-2 .btn + .btn { margin-top: 0; }
+  .msg-preview {
+    background: var(--green-100); border-radius: 10px; padding: 12px; font-size: 14px; color: var(--green-900);
+  }
+  .info-row {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .info-row span:first-child { color: var(--ink-soft); }
+  .notice {
+    margin-top: 10px; padding: 12px; border-radius: 10px;
+    background: #fff8e1; border: 1px solid #f0dd9a; color: #5a4a00;
+    font-size: 15px; font-weight: 700;
+  }
+  .notice.soft { font-weight: 400; font-size: 13px; }
+  .notice.danger-box { background: var(--danger-bg); border-color: #efc2bc; color: var(--danger); }
+  .notice p { margin: 0 0 10px; }
+  .hint { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+  .ok { color: var(--green-700); font-size: 14px; min-height: 22px; margin: 0 0 10px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--green-900); color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 14px; z-index: 20; max-width: 90%;
+  }
+
+  @media (min-width: 560px) {
+    .overlay { align-items: center; }
+    .sheet { border-radius: 18px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet { animation: rise .18s ease-out; }
+    @keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= 로딩 화면 ================= -->
+<div id="loading" role="status" aria-live="polite">
+  <p class="loading-brand">학원 출결 도우미</p>
+  <div class="spinner"></div>
+  <p class="loading-text" id="loading-text">불러오는 중...</p>
+</div>
+
+<!-- ================= 로그인 / 회원가입 ================= -->
+<section id="auth-view" class="hidden">
+  <h1 class="brand">학원 출결 도우미</h1>
+  <p class="brand-sub">학생이 도착하면 학부모님께 바로 알려 주세요.</p>
+
+  <div class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-login" role="tab" aria-selected="true">로그인</button>
+      <button class="tab" id="tab-signup" role="tab" aria-selected="false">회원가입</button>
+    </div>
+
+    <!-- 로그인 -->
+    <div id="login-form">
+      <label class="field">아이디
+        <input id="login-id" type="text" autocomplete="username">
+      </label>
+      <label class="field">비밀번호
+        <input id="login-pw" type="password" autocomplete="current-password">
+      </label>
+      <p class="error" id="login-error"></p>
+      <button class="btn" id="login-btn">로그인</button>
+    </div>
+
+    <!-- 회원가입 -->
+    <div id="signup-form" class="hidden">
+      <label class="field">아이디
+        <input id="signup-id" type="text" autocomplete="username" placeholder="영문, 숫자 4자 이상">
+      </label>
+      <label class="field">비밀번호
+        <input id="signup-pw" type="password" autocomplete="new-password" placeholder="6자 이상">
+      </label>
+      <label class="field">비밀번호 확인
+        <input id="signup-pw2" type="password" autocomplete="new-password">
+      </label>
+
+      <div class="consent">
+        <div class="consent-row">
+          <input type="checkbox" id="consent-check">
+          <label for="consent-check">(필수) 개인정보 수집 및 이용에 동의합니다.</label>
+          <button type="button" class="more-btn" id="more-btn" aria-expanded="false">더보기</button>
+        </div>
+        <div class="consent-body hidden" id="consent-body">
+          <h4>1. 수집하는 개인정보 항목</h4>
+          <ul>
+            <li>회원: 아이디, 비밀번호(암호화하여 저장)</li>
+            <li>학생: 이름, 학생 전화번호, 학부모 전화번호, 반·메모(선택)</li>
+            <li>이용 기록: 학생 추가·수정·삭제, 전화 안내, 등원·하원 메시지 작성과 출결 시각 등 서비스 이용 내역</li>
+          </ul>
+          <h4>2. 수집 및 이용 목적</h4>
+          <ul>
+            <li>회원 가입 및 본인 확인, 서비스 이용</li>
+            <li>학생 등원 사실을 학부모에게 문자로 안내</li>
+            <li>학생 및 학부모 연락</li>
+            <li>관리자 모드에서 서비스 이용 내역 확인</li>
+          </ul>
+          <h4>3. 보유 및 이용 기간</h4>
+          <p>회원 탈퇴 또는 학생 정보 삭제 시까지 보관하며, 목적을 달성하면 지체 없이 파기합니다. 관련 법령에 따라 보존이 필요한 경우에는 해당 기간 동안 보관합니다.</p>
+          <h4>4. 동의를 거부할 권리 및 불이익</h4>
+          <p>개인정보 수집·이용에 대한 동의를 거부할 수 있습니다. 다만 필수 항목에 동의하지 않으면 회원 가입 및 서비스 이용이 제한됩니다.</p>
+          <h4>5. 학생(만 14세 미만 포함) 정보에 관한 안내</h4>
+          <p>학생 및 학부모의 개인정보는 「개인정보 보호법」에 따라 본인 또는 법정대리인의 동의를 받은 뒤 입력해야 합니다. 만 14세 미만 아동의 정보는 법정대리인의 동의가 필요합니다.</p>
+          <h4>6. 개인정보의 제3자 제공</h4>
+          <p>법령에 근거가 있는 경우를 제외하고, 이용자의 동의 없이 개인정보를 외부에 제공하지 않습니다.</p>
+        </div>
+      </div>
+
+      <p class="error" id="signup-error"></p>
+      <button class="btn" id="signup-btn">가입하기</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 홈 화면 ================= -->
+<section id="home-view" class="hidden">
+  <header class="top">
+    <div>
+      <h1>학생 관리</h1>
+      <span id="who"></span>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn" id="account-btn">계정 설정</button>
+      <button class="top-btn" id="admin-btn">관리자 모드</button>
+      <button class="top-btn" id="logout-btn">로그아웃</button>
+    </div>
+  </header>
+
+  <main>
+    <button class="btn" id="add-student-btn">학생 추가</button>
+    <input class="search" id="search" type="search" placeholder="학생 이름, 메모, 전화번호로 검색" aria-label="학생 검색">
+    <p class="hint" id="today-summary" style="margin:10px 0 0"></p>
+    <h2 class="list-title" id="list-title">학생 목록</h2>
+    <div id="student-list"></div>
+  </main>
+</section>
+
+<!-- ================= 관리자 모드 화면 ================= -->
+<section id="admin-view" class="hidden">
+  <header class="top admin">
+    <div>
+      <h1>관리자 모드</h1>
+      <span id="admin-who"></span>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn" id="admin-exit-btn">관리자 모드 나가기</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats">
+      <div class="stat"><b id="stat-members">0</b><span>가입 회원</span></div>
+      <div class="stat"><b id="stat-students">0</b><span>내 등록 학생</span></div>
+      <div class="stat"><b id="stat-today">0</b><span>오늘 등원 메시지</span></div>
+      <div class="stat"><b id="stat-total">0</b><span>내 전체 활동</span></div>
+    </div>
+
+    <h2 class="list-title" id="admin-members-title">가입한 회원</h2>
+    <div id="admin-members"></div>
+
+    <h2 class="list-title">내 활동 기록</h2>
+    <div class="filters" id="log-filters">
+      <button class="chip" data-filter="all" aria-pressed="true">전체</button>
+      <button class="chip" data-filter="student" aria-pressed="false">학생 관리</button>
+      <button class="chip" data-filter="contact" aria-pressed="false">전화·문자</button>
+      <button class="chip" data-filter="account" aria-pressed="false">계정</button>
+    </div>
+    <div id="log-list"></div>
+
+    <h2 class="list-title" id="admin-students-title">등록된 학생</h2>
+    <div id="admin-students"></div>
+
+    <h2 class="list-title">관리자 비밀번호 변경</h2>
+    <div class="panel">
+      <label class="field">현재 관리자 비밀번호
+        <input id="adm-pw-now" type="password" autocomplete="off">
+      </label>
+      <label class="field">새 관리자 비밀번호
+        <input id="adm-pw-new" type="password" autocomplete="off" placeholder="6자 이상">
+      </label>
+      <label class="field">새 관리자 비밀번호 확인
+        <input id="adm-pw-new2" type="password" autocomplete="off">
+      </label>
+      <p class="error" id="adm-error"></p>
+      <p class="ok" id="adm-ok"></p>
+      <button type="button" class="btn" id="adm-change-btn">관리자 비밀번호 변경</button>
+    </div>
+  </main>
+</section>
+
+<!-- ================= 학생 추가 모달 ================= -->
+<div class="overlay hidden" id="add-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <h2 id="add-title">학생 추가</h2>
+    <label class="field">학생 이름
+      <input id="stu-name" type="text" autocomplete="off">
+    </label>
+    <label class="field">학생 전화번호
+      <input id="stu-phone" type="tel" inputmode="numeric" placeholder="010-0000-0000">
+    </label>
+    <label class="field">부모님 전화번호
+      <input id="par-phone" type="tel" inputmode="numeric" placeholder="010-0000-0000">
+    </label>
+    <label class="field">반 / 메모 (선택)
+      <input id="stu-memo" type="text" maxlength="40" autocomplete="off" placeholder="예: 중2 수학반">
+    </label>
+    <p class="error" id="add-error"></p>
+    <button class="btn" id="add-done-btn">완료</button>
+    <button class="btn ghost" id="add-cancel-btn">취소</button>
+  </div>
+</div>
+
+<!-- ================= 학생 메뉴 모달 ================= -->
+<div class="overlay hidden" id="menu-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <h2 id="menu-title" style="margin-bottom:4px"></h2>
+    <p class="memo" id="menu-memo"></p>
+
+    <div class="section-label">전화걸기</div>
+    <div class="row-2">
+      <button type="button" class="btn ghost" id="call-student">학생에게</button>
+      <button type="button" class="btn ghost" id="call-parent">부모님께</button>
+    </div>
+    <div class="notice hidden" id="call-notice"></div>
+
+    <div class="section-label">문자 보내기 (부모님께 발송)</div>
+    <div class="msg-preview" id="msg-preview"></div>
+    <div class="msg-preview" id="msg-preview-out" style="margin-top:8px"></div>
+    <div class="row-2" style="margin-top:10px">
+      <button type="button" class="btn" id="send-msg-btn">등원 메시지 보내기</button>
+      <button type="button" class="btn" id="send-out-btn">하원 메시지 보내기</button>
+    </div>
+    <div class="row-2" style="margin-top:10px">
+      <button type="button" class="btn ghost" id="copy-msg-btn">등원 문구 복사</button>
+      <button type="button" class="btn ghost" id="copy-out-btn">하원 문구 복사</button>
+    </div>
+    <div class="notice soft hidden" id="msg-notice"></div>
+    <p class="hint">윈도우에 문자 앱(휴대폰 연결 등)이 연결되어 있으면 문자 작성 창이 열려요.</p>
+
+    <div class="section-label">최근 출결 기록</div>
+    <div id="att-list"></div>
+
+    <div class="section-label">학생 관리</div>
+    <button type="button" class="btn ghost" id="edit-btn">학생 정보 수정</button>
+    <button type="button" class="btn danger" id="delete-btn">학생 삭제</button>
+    <div class="notice danger-box hidden" id="delete-confirm">
+      <p>정말 삭제할까요? 삭제하면 되돌릴 수 없어요.</p>
+      <div class="row-2">
+        <button type="button" class="btn danger-solid" id="delete-yes">삭제</button>
+        <button type="button" class="btn ghost" id="delete-no">취소</button>
+      </div>
+    </div>
+
+    <button type="button" class="btn ghost" id="menu-close-btn" style="margin-top:14px">닫기</button>
+  </div>
+</div>
+
+<!-- ================= 관리자 경고 모달 ================= -->
+<div class="overlay hidden" id="admin-warn-modal">
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="admin-warn-title">
+    <h2 id="admin-warn-title">관리자 모드 안내</h2>
+    <div class="notice danger-box">
+      <p style="margin:0">관리자는 서버 관리자만 열 수 있습니다.<br>이를 해킹할 경우 법적 문제가 될 수 있습니다.</p>
+    </div>
+    <button class="btn" id="admin-warn-ok" style="margin-top:14px">확인</button>
+    <button class="btn ghost" id="admin-warn-cancel">취소</button>
+  </div>
+</div>
+
+<!-- ================= 관리자 비밀번호 모달 ================= -->
+<div class="overlay hidden" id="admin-pw-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="admin-pw-title">
+    <h2 id="admin-pw-title">관리자 모드</h2>
+    <label class="field">관리자 비밀번호
+      <input id="admin-pw" type="password" inputmode="numeric" autocomplete="off">
+    </label>
+    <p class="error" id="admin-pw-error"></p>
+    <button class="btn" id="admin-pw-ok">확인</button>
+    <button class="btn ghost" id="admin-pw-cancel">취소</button>
+  </div>
+</div>
+
+<!-- ================= 계정 설정 모달 ================= -->
+<div class="overlay hidden" id="account-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <h2 id="account-title">계정 설정</h2>
+
+    <div class="info-row"><span>아이디</span><span id="acc-id"></span></div>
+    <div class="info-row"><span>개인정보 동의 일시</span><span id="acc-consent"></span></div>
+    <div class="info-row"><span>등록 학생 수</span><span id="acc-count"></span></div>
+
+    <div class="section-label">비밀번호 변경</div>
+    <label class="field">현재 비밀번호
+      <input id="acc-pw-now" type="password" autocomplete="current-password">
+    </label>
+    <label class="field">새 비밀번호
+      <input id="acc-pw-new" type="password" autocomplete="new-password" placeholder="6자 이상">
+    </label>
+    <label class="field">새 비밀번호 확인
+      <input id="acc-pw-new2" type="password" autocomplete="new-password">
+    </label>
+    <p class="error" id="acc-error"></p>
+    <p class="ok" id="acc-ok"></p>
+    <button type="button" class="btn" id="acc-change-btn">비밀번호 변경</button>
+
+    <div class="section-label">회원 탈퇴</div>
+    <button type="button" class="btn danger" id="acc-delete-btn">회원 탈퇴</button>
+    <div class="notice danger-box hidden" id="acc-delete-confirm">
+      <p>탈퇴하면 계정, 학생 정보, 활동 기록이 모두 삭제되고 되돌릴 수 없어요. 현재 비밀번호를 입력해 주세요.</p>
+      <label class="field" style="color:inherit">
+        <input id="acc-delete-pw" type="password" autocomplete="current-password">
+      </label>
+      <p class="error" id="acc-delete-error"></p>
+      <div class="row-2">
+        <button type="button" class="btn danger-solid" id="acc-delete-yes">탈퇴</button>
+        <button type="button" class="btn ghost" id="acc-delete-no">취소</button>
+      </div>
+    </div>
+
+    <div class="section-label">메시지 문구 설정</div>
+    <label class="field">등원 문구
+      <input id="tpl-in" type="text" maxlength="200">
+    </label>
+    <label class="field">하원 문구
+      <input id="tpl-out" type="text" maxlength="200">
+    </label>
+    <p class="hint" style="margin:-6px 0 8px">{name}은 학생 이름, {time}은 현재 시각으로 바뀌어요.</p>
+    <p class="error" id="tpl-error"></p>
+    <p class="ok" id="tpl-ok"></p>
+    <div class="row-2">
+      <button type="button" class="btn" id="tpl-save-btn">문구 저장</button>
+      <button type="button" class="btn ghost" id="tpl-reset-btn">기본 문구로</button>
+    </div>
+
+    <div class="section-label">백업 / 불러오기</div>
+    <p class="hint" style="margin:0 0 8px">학생 정보와 출결 기록을 파일로 저장해 두면 다른 컴퓨터에서 불러올 수 있어요. 학생 개인정보가 들어 있으니 안전하게 보관해 주세요.</p>
+    <div class="row-2">
+      <button type="button" class="btn ghost" id="backup-btn">백업 파일 받기</button>
+      <button type="button" class="btn ghost" id="restore-btn">백업 불러오기</button>
+    </div>
+    <input type="file" id="restore-file" accept="application/json,.json" class="hidden">
+    <p class="ok" id="backup-ok" style="margin-top:8px"></p>
+    <p class="error" id="backup-error"></p>
+
+    <button type="button" class="btn ghost" id="account-close-btn" style="margin-top:14px">닫기</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   설정: 등원 메시지 문구는 여기서 바꾸면 됩니다.
+   {name} = 학생 이름, {time} = 현재 시각 (예: 오후 3시 20분)
+   ========================================================= */
+const MESSAGE_TEMPLATE = "{name} 학생 {time} 학원에 왔습니다.";
+const OUT_TEMPLATE = "{name} 학생 {time} 학원에서 나갔습니다.";
+
+/* 관리자 모드 비밀번호는 코드에 숫자 그대로 두지 않고 해시값으로만 저장합니다.
+   (이 사이트는 서버가 없어서 아주 강한 보안은 아니고, 화면 잠금 정도로 생각해 주세요.) */
+const ADMIN_SALT = "academy-admin-v1";
+const ADMIN_HASH = "683610efd051151351b24d9d99ff91b49506f322bda7c0ed1cf7d3c095f4ea3f";
+/* 관리자 모드에서 비밀번호를 바꾸면 이 키에 새 해시가 저장되고, 없으면 위의 기본값을 씁니다. */
+const ADMIN_KEY = "academy_admin";
+
+function getAdminCred() {
+  const saved = readJSON(ADMIN_KEY, null);
+  if (saved && saved.salt && saved.hash) return saved;
+  return { salt: ADMIN_SALT, hash: ADMIN_HASH };
+}
+
+/* ---------- 저장소 (브라우저 localStorage) ---------- */
+const USERS_KEY = "academy_users";
+const SESSION_KEY = "academy_session";
+const studentsKey = (uid) => "academy_students_" + uid;
+const logKey = (uid) => "academy_log_" + uid;
+const attKey = (uid) => "academy_att_" + uid;
+const settingsKey = (uid) => "academy_settings_" + uid;
+const ATT_LIMIT = 2000;
+const LOG_LIMIT = 500;
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function writeJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* ---------- 유틸 ---------- */
+const $ = (id) => document.getElementById(id);
+
+function show(el) { el.classList.remove("hidden"); }
+function hide(el) { el.classList.add("hidden"); }
+function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+let toastTimer = null;
+function toast(text) {
+  const old = document.querySelector(".toast");
+  if (old) old.remove();
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = text;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2800);
+}
+
+/* 로딩 화면 */
+function showLoading(text) {
+  $("loading-text").textContent = text || "불러오는 중...";
+  show($("loading"));
+}
+function hideLoading() { hide($("loading")); }
+
+function digitsOnly(s) { return (s || "").replace(/\D/g, ""); }
+
+function formatPhone(s) {
+  const d = digitsOnly(s);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, "$1-$2-$3");
+  if (d.length === 10) {
+    if (d.startsWith("02")) return d.replace(/(\d{2})(\d{4})(\d{4})/, "$1-$2-$3");
+    return d.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
+  }
+  if (d.length === 9 && d.startsWith("02")) return d.replace(/(\d{2})(\d{3})(\d{4})/, "$1-$2-$3");
+  return s;
+}
+
+function validPhone(s) {
+  const d = digitsOnly(s);
+  return d.length >= 9 && d.length <= 11;
+}
+
+function randomSalt() {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashPassword(password, salt) {
+  const data = new TextEncoder().encode(salt + ":" + password);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timeParts(date) {
+  let h = date.getHours();
+  const m = date.getMinutes();
+  const ampm = h < 12 ? "오전" : "오후";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return { ampm, h, m };
+}
+
+function currentTimeText() {
+  const { ampm, h, m } = timeParts(new Date());
+  return m === 0 ? `${ampm} ${h}시` : `${ampm} ${h}시 ${m}분`;
+}
+
+function formatDateTime(iso) {
+  const d = new Date(iso);
+  const { ampm, h, m } = timeParts(d);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${ampm} ${h}:${String(m).padStart(2, "0")}`;
+}
+
+function sameDay(iso) {
+  const a = new Date(iso);
+  const b = new Date();
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function getTemplates() {
+  const s = readJSON(settingsKey(currentUser), {});
+  return { inTpl: s.inTpl || MESSAGE_TEMPLATE, outTpl: s.outTpl || OUT_TEMPLATE };
+}
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/* kind: "in" 등원 (기본) / "out" 하원 */
+function buildMessage(name, kind) {
+  const t = getTemplates();
+  const tpl = kind === "out" ? t.outTpl : t.inTpl;
+  return tpl.split("{name}").join(name).split("{time}").join(currentTimeText());
+}
+
+/* ---------- 활동 기록 ---------- */
+/* type: "student" 학생 관리 / "contact" 전화·문자 / "account" 계정 */
+function logAction(uid, type, text) {
+  if (!uid) return;
+  const list = readJSON(logKey(uid), []);
+  list.push({ t: new Date().toISOString(), type, text });
+  writeJSON(logKey(uid), list.slice(-LOG_LIMIT));
+}
+
+/* ---------- 화면 전환 ---------- */
+let currentUser = null;
+let adminMode = false;
+
+function route() {
+  const session = readJSON(SESSION_KEY, null);
+  const users = readJSON(USERS_KEY, {});
+  adminMode = false;
+  hide($("admin-view"));
+  if (session && users[session]) {
+    currentUser = session;
+    hide($("auth-view"));
+    show($("home-view"));
+    $("who").textContent = session + " 님";
+    $("search").value = "";
+    renderStudents();
+  } else {
+    currentUser = null;
+    hide($("home-view"));
+    show($("auth-view"));
+    // 사용 기록(가입한 계정)이 없으면 회원가입부터 보여줍니다.
+    setTab(Object.keys(users).length === 0 ? "signup" : "login");
+  }
+}
+
+/* ---------- 탭 ---------- */
+function setTab(which) {
+  const isLogin = which === "login";
+  $("tab-login").setAttribute("aria-selected", String(isLogin));
+  $("tab-signup").setAttribute("aria-selected", String(!isLogin));
+  isLogin ? show($("login-form")) : hide($("login-form"));
+  isLogin ? hide($("signup-form")) : show($("signup-form"));
+  $("login-error").textContent = "";
+  $("signup-error").textContent = "";
+}
+$("tab-login").addEventListener("click", () => setTab("login"));
+$("tab-signup").addEventListener("click", () => setTab("signup"));
+
+/* ---------- 개인정보 동의 더보기 ---------- */
+$("more-btn").addEventListener("click", () => {
+  const body = $("consent-body");
+  const opening = body.classList.contains("hidden");
+  opening ? show(body) : hide(body);
+  $("more-btn").textContent = opening ? "접기" : "더보기";
+  $("more-btn").setAttribute("aria-expanded", String(opening));
+});
+
+/* ---------- 회원가입 ---------- */
+$("signup-btn").addEventListener("click", async () => {
+  const id = $("signup-id").value.trim();
+  const pw = $("signup-pw").value;
+  const pw2 = $("signup-pw2").value;
+  const err = $("signup-error");
+  err.textContent = "";
+
+  if (!/^[A-Za-z0-9]{4,20}$/.test(id)) { err.textContent = "아이디는 영문과 숫자 4~20자로 입력해 주세요."; return; }
+  if (pw.length < 6) { err.textContent = "비밀번호는 6자 이상으로 입력해 주세요."; return; }
+  if (pw !== pw2) { err.textContent = "비밀번호가 서로 다릅니다."; return; }
+  if (!$("consent-check").checked) { err.textContent = "개인정보 수집 및 이용에 동의해 주세요."; return; }
+
+  const users = readJSON(USERS_KEY, {});
+  if (users[id]) { err.textContent = "이미 사용 중인 아이디입니다."; return; }
+
+  showLoading("가입하는 중...");
+  try {
+    const salt = randomSalt();
+    const hash = await hashPassword(pw, salt);
+    users[id] = { salt, hash, consentAt: new Date().toISOString() };
+    if (!writeJSON(USERS_KEY, users)) {
+      hideLoading();
+      err.textContent = "저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요.";
+      return;
+    }
+    writeJSON(SESSION_KEY, id);
+    logAction(id, "account", "회원가입 및 개인정보 동의");
+    ["signup-id", "signup-pw", "signup-pw2"].forEach((k) => ($(k).value = ""));
+    $("consent-check").checked = false;
+    await delay(700);
+    route();
+    hideLoading();
+  } catch (e) {
+    hideLoading();
+    err.textContent = "가입 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+});
+
+/* ---------- 로그인 ---------- */
+async function doLogin() {
+  const id = $("login-id").value.trim();
+  const pw = $("login-pw").value;
+  const err = $("login-error");
+  err.textContent = "";
+
+  const users = readJSON(USERS_KEY, {});
+  const user = users[id];
+  if (!user) { err.textContent = "아이디 또는 비밀번호가 맞지 않습니다."; return; }
+
+  showLoading("로그인하는 중...");
+  try {
+    const hash = await hashPassword(pw, user.salt);
+    if (hash !== user.hash) {
+      logAction(id, "account", "로그인 실패 (비밀번호 불일치)");
+      hideLoading();
+      err.textContent = "아이디 또는 비밀번호가 맞지 않습니다.";
+      return;
+    }
+    writeJSON(SESSION_KEY, id);
+    logAction(id, "account", "로그인");
+    $("login-id").value = "";
+    $("login-pw").value = "";
+    await delay(700);
+    route();
+    hideLoading();
+  } catch (e) {
+    hideLoading();
+    err.textContent = "로그인 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+}
+$("login-btn").addEventListener("click", doLogin);
+$("login-pw").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+
+$("logout-btn").addEventListener("click", async () => {
+  showLoading("로그아웃하는 중...");
+  logAction(currentUser, "account", "로그아웃");
+  localStorage.removeItem(SESSION_KEY);
+  await delay(500);
+  route();
+  hideLoading();
+});
+
+/* ---------- 학생 목록 ---------- */
+function getStudents() { return readJSON(studentsKey(currentUser), []); }
+function saveStudents(list) { return writeJSON(studentsKey(currentUser), list); }
+
+/* 오늘 가장 마지막 출결 기록 (없으면 null) */
+function todayStatus(sid, att) {
+  const mine = att.filter((r) => r.sid === sid && sameDay(r.t));
+  return mine.length ? mine[mine.length - 1] : null;
+}
+
+function renderStudents() {
+  const all = getStudents();
+  const att = readJSON(attKey(currentUser), []);
+  const q = $("search").value.trim().toLowerCase();
+  const qDigits = digitsOnly(q);
+  const list = all.filter((s) => {
+    if (!q) return true;
+    return s.name.toLowerCase().includes(q) ||
+      (s.memo || "").toLowerCase().includes(q) ||
+      (qDigits && (s.studentPhone.includes(qDigits) || s.parentPhone.includes(qDigits)));
+  });
+  const box = $("student-list");
+  box.textContent = "";
+
+  let inCount = 0, outCount = 0;
+  all.forEach((s) => {
+    const st = todayStatus(s.id, att);
+    if (st) { st.kind === "in" ? inCount++ : outCount++; }
+  });
+  $("today-summary").textContent = `오늘 등원 ${inCount}명 · 하원 ${outCount}명 · 전체 ${all.length}명`;
+  $("list-title").textContent = q ? `검색 결과 (${list.length}명)` : `학생 목록 (${all.length}명)`;
+
+  if (list.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = all.length === 0
+      ? "아직 등록된 학생이 없어요. 위의 '학생 추가'를 눌러 시작해 보세요."
+      : "검색 결과가 없어요.";
+    box.appendChild(empty);
+    return;
+  }
+
+  list.forEach((s) => {
+    const btn = document.createElement("button");
+    btn.className = "student";
+    btn.type = "button";
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = s.name.charAt(0);
+
+    const info = document.createElement("div");
+    const nm = document.createElement("div");
+    nm.className = "name";
+    nm.textContent = s.name;
+    const ph = document.createElement("div");
+    ph.className = "phones";
+    ph.textContent = `학생 ${formatPhone(s.studentPhone)} · 부모님 ${formatPhone(s.parentPhone)}`;
+    info.className = "grow";
+    info.appendChild(nm);
+    if (s.memo) {
+      const memo = document.createElement("p");
+      memo.className = "memo";
+      memo.textContent = s.memo;
+      info.appendChild(memo);
+    }
+    info.appendChild(ph);
+
+    btn.appendChild(avatar);
+    btn.appendChild(info);
+
+    const st = todayStatus(s.id, att);
+    if (st) {
+      const { ampm, h, m } = timeParts(new Date(st.t));
+      const pill = document.createElement("span");
+      pill.className = "pill" + (st.kind === "out" ? " out" : "");
+      pill.textContent = `${st.kind === "in" ? "등원" : "하원"} ${ampm} ${h}:${String(m).padStart(2, "0")}`;
+      btn.appendChild(pill);
+    }
+    btn.addEventListener("click", () => openMenu(s.id));
+    box.appendChild(btn);
+  });
+}
+
+/* ---------- 학생 추가 ---------- */
+let editingId = null;
+
+/* student가 있으면 수정, 없으면 새로 추가 */
+function openAdd(student) {
+  editingId = student ? student.id : null;
+  $("add-title").textContent = student ? "학생 정보 수정" : "학생 추가";
+  $("stu-name").value = student ? student.name : "";
+  $("stu-phone").value = student ? formatPhone(student.studentPhone) : "";
+  $("par-phone").value = student ? formatPhone(student.parentPhone) : "";
+  $("stu-memo").value = student ? (student.memo || "") : "";
+  $("add-error").textContent = "";
+  show($("add-modal"));
+  $("stu-name").focus();
+}
+function closeAdd() { hide($("add-modal")); }
+
+$("add-student-btn").addEventListener("click", () => openAdd());
+$("search").addEventListener("input", renderStudents);
+$("add-cancel-btn").addEventListener("click", closeAdd);
+
+$("add-done-btn").addEventListener("click", () => {
+  const name = $("stu-name").value.trim();
+  const sp = $("stu-phone").value.trim();
+  const pp = $("par-phone").value.trim();
+  const memo = $("stu-memo").value.trim();
+  const err = $("add-error");
+  err.textContent = "";
+
+  if (!name) { err.textContent = "학생 이름을 입력해 주세요."; return; }
+  if (!validPhone(sp)) { err.textContent = "학생 전화번호를 올바르게 입력해 주세요."; return; }
+  if (!validPhone(pp)) { err.textContent = "부모님 전화번호를 올바르게 입력해 주세요."; return; }
+
+  const list = getStudents();
+  const editing = editingId ? list.find((x) => x.id === editingId) : null;
+
+  if (editing) {
+    editing.name = name;
+    editing.studentPhone = digitsOnly(sp);
+    editing.parentPhone = digitsOnly(pp);
+    editing.memo = memo;
+  } else {
+    list.push({
+      id: newId(),
+      name,
+      studentPhone: digitsOnly(sp),
+      parentPhone: digitsOnly(pp),
+      memo
+    });
+  }
+  if (!saveStudents(list)) { err.textContent = "저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요."; return; }
+  logAction(currentUser, "student", `${editing ? "학생 정보 수정" : "학생 추가"}: ${name}`);
+  closeAdd();
+  renderStudents();
+  toast(editing ? `${name} 학생 정보를 수정했어요.` : `${name} 학생을 추가했어요.`);
+});
+
+/* ---------- 학생 메뉴 ---------- */
+let selectedStudent = null;
+
+function openMenu(studentId) {
+  const s = getStudents().find((x) => x.id === studentId);
+  if (!s) return;
+  selectedStudent = s;
+  $("menu-title").textContent = s.name + " 학생";
+  $("menu-memo").textContent = s.memo || "";
+  $("msg-preview").textContent = "등원: " + buildMessage(s.name, "in");
+  $("msg-preview-out").textContent = "하원: " + buildMessage(s.name, "out");
+  hide($("call-notice"));
+  hide($("msg-notice"));
+  hide($("delete-confirm"));
+  show($("delete-btn"));
+  renderAtt(s);
+  show($("menu-modal"));
+}
+function closeMenu() { hide($("menu-modal")); selectedStudent = null; }
+
+/* 학생의 최근 출결 기록 8개 */
+function renderAtt(s) {
+  const box = $("att-list");
+  box.textContent = "";
+  const recs = readJSON(attKey(currentUser), []).filter((r) => r.sid === s.id).slice(-8).reverse();
+  if (recs.length === 0) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.style.margin = "0";
+    p.textContent = "아직 출결 기록이 없어요.";
+    box.appendChild(p);
+    return;
+  }
+  recs.forEach((r) => {
+    const row = document.createElement("div");
+    row.className = "att-item";
+    const t = document.createElement("span");
+    t.textContent = formatDateTime(r.t);
+    const k = document.createElement("span");
+    k.className = r.kind;
+    k.textContent = r.kind === "in" ? "등원" : "하원";
+    row.appendChild(t);
+    row.appendChild(k);
+    box.appendChild(row);
+  });
+}
+
+function recordAtt(student, kind) {
+  const att = readJSON(attKey(currentUser), []);
+  att.push({ t: new Date().toISOString(), sid: student.id, name: student.name, kind });
+  writeJSON(attKey(currentUser), att.slice(-ATT_LIMIT));
+}
+
+$("edit-btn").addEventListener("click", () => {
+  if (!selectedStudent) return;
+  const s = selectedStudent;
+  closeMenu();
+  openAdd(s);
+});
+$("menu-close-btn").addEventListener("click", closeMenu);
+
+/* 전화걸기: 번호를 안내 메시지로 보여줍니다. */
+function showCallNotice(number, who) {
+  const box = $("call-notice");
+  box.textContent = `전화번호 ${formatPhone(number)}로 전화를 거세요.`;
+  show(box);
+  logAction(currentUser, "contact", `전화 안내: ${selectedStudent.name} (${who})`);
+}
+$("call-student").addEventListener("click", () => {
+  if (selectedStudent) showCallNotice(selectedStudent.studentPhone, "학생");
+});
+$("call-parent").addEventListener("click", () => {
+  if (selectedStudent) showCallNotice(selectedStudent.parentPhone, "부모님");
+});
+
+/* 등원 메시지: 윈도우에 등록된 문자 앱(휴대폰 연결 등)으로 작성 창을 엽니다. */
+function launchSms(number, text) {
+  const a = document.createElement("a");
+  a.href = "sms:" + number + "?body=" + encodeURIComponent(text);
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* kind: "in" 등원 / "out" 하원. 버튼을 누른 시점이 출결 기록으로 남습니다. */
+async function sendMessage(kind) {
+  if (!selectedStudent) return;
+  const student = selectedStudent;
+  const label = kind === "in" ? "등원" : "하원";
+  const text = buildMessage(student.name, kind);
+  $("msg-preview").textContent = "등원: " + buildMessage(student.name, "in");
+  $("msg-preview-out").textContent = "하원: " + buildMessage(student.name, "out");
+  hide($("msg-notice"));
+
+  // 문자 앱이 열리지 않을 때를 대비해 문구를 복사해 둡니다.
+  try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) {}
+
+  showLoading("문자 앱을 여는 중...");
+  await delay(800);
+  launchSms(student.parentPhone, text);
+  recordAtt(student, kind);
+  logAction(currentUser, "contact", `${label} 메시지 작성: ${student.name} → 부모님 (${formatPhone(student.parentPhone)})`);
+  hideLoading();
+
+  renderAtt(student);
+  renderStudents();
+
+  const box = $("msg-notice");
+  box.textContent = "문자 앱이 열리지 않으면, 복사된 문구를 문자 앱에 붙여넣기(Ctrl+V) 해 주세요. 전송은 문자 앱에서 직접 눌러야 해요.";
+  show(box);
+}
+$("send-msg-btn").addEventListener("click", () => sendMessage("in"));
+$("send-out-btn").addEventListener("click", () => sendMessage("out"));
+
+/* 문구 복사 */
+async function copyMessage(kind) {
+  if (!selectedStudent) return;
+  const label = kind === "in" ? "등원" : "하원";
+  const text = buildMessage(selectedStudent.name, kind);
+  try {
+    await navigator.clipboard.writeText(text);
+    logAction(currentUser, "contact", `${label} 메시지 문구 복사: ${selectedStudent.name}`);
+    toast(`${label} 문구를 복사했어요.`);
+  } catch (e) {
+    toast("복사에 실패했어요. 문구를 직접 선택해서 복사해 주세요.");
+  }
+}
+$("copy-msg-btn").addEventListener("click", () => copyMessage("in"));
+$("copy-out-btn").addEventListener("click", () => copyMessage("out"));
+
+/* ---------- 학생 삭제 ---------- */
+$("delete-btn").addEventListener("click", () => {
+  hide($("delete-btn"));
+  show($("delete-confirm"));
+});
+$("delete-no").addEventListener("click", () => {
+  hide($("delete-confirm"));
+  show($("delete-btn"));
+});
+$("delete-yes").addEventListener("click", () => {
+  if (!selectedStudent) return;
+  const target = selectedStudent;
+  const list = getStudents().filter((x) => x.id !== target.id);
+  if (!saveStudents(list)) {
+    toast("삭제에 실패했어요. 브라우저 저장 설정을 확인해 주세요.");
+    return;
+  }
+  writeJSON(attKey(currentUser), readJSON(attKey(currentUser), []).filter((r) => r.sid !== target.id));
+  logAction(currentUser, "student", `학생 삭제: ${target.name}`);
+  closeMenu();
+  renderStudents();
+  toast(`${target.name} 학생을 삭제했어요.`);
+});
+
+/* ---------- 계정 설정 ---------- */
+function openAccount() {
+  const users = readJSON(USERS_KEY, {});
+  const u = users[currentUser];
+  $("acc-id").textContent = currentUser;
+  $("acc-consent").textContent = u && u.consentAt ? formatDateTime(u.consentAt) : "-";
+  $("acc-count").textContent = getStudents().length + "명";
+  const tpl = getTemplates();
+  $("tpl-in").value = tpl.inTpl;
+  $("tpl-out").value = tpl.outTpl;
+  ["tpl-error", "tpl-ok", "backup-ok", "backup-error"].forEach((k) => ($(k).textContent = ""));
+  ["acc-pw-now", "acc-pw-new", "acc-pw-new2", "acc-delete-pw"].forEach((k) => ($(k).value = ""));
+  $("acc-error").textContent = "";
+  $("acc-ok").textContent = "";
+  $("acc-delete-error").textContent = "";
+  hide($("acc-delete-confirm"));
+  show($("acc-delete-btn"));
+  show($("account-modal"));
+}
+function closeAccount() { hide($("account-modal")); }
+
+$("account-btn").addEventListener("click", openAccount);
+$("account-close-btn").addEventListener("click", closeAccount);
+
+$("acc-change-btn").addEventListener("click", async () => {
+  const now = $("acc-pw-now").value;
+  const pw = $("acc-pw-new").value;
+  const pw2 = $("acc-pw-new2").value;
+  const err = $("acc-error");
+  const ok = $("acc-ok");
+  err.textContent = "";
+  ok.textContent = "";
+
+  if (!now) { err.textContent = "현재 비밀번호를 입력해 주세요."; return; }
+  if (pw.length < 6) { err.textContent = "새 비밀번호는 6자 이상으로 입력해 주세요."; return; }
+  if (pw !== pw2) { err.textContent = "새 비밀번호가 서로 다릅니다."; return; }
+  if (pw === now) { err.textContent = "현재 비밀번호와 다른 비밀번호를 입력해 주세요."; return; }
+
+  const users = readJSON(USERS_KEY, {});
+  const user = users[currentUser];
+  if (!user) { err.textContent = "계정을 찾을 수 없어요. 다시 로그인해 주세요."; return; }
+
+  try {
+    const nowHash = await hashPassword(now, user.salt);
+    if (nowHash !== user.hash) { err.textContent = "현재 비밀번호가 맞지 않습니다."; return; }
+    const salt = randomSalt();
+    user.salt = salt;
+    user.hash = await hashPassword(pw, salt);
+    users[currentUser] = user;
+    if (!writeJSON(USERS_KEY, users)) { err.textContent = "저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요."; return; }
+    logAction(currentUser, "account", "비밀번호 변경");
+    ["acc-pw-now", "acc-pw-new", "acc-pw-new2"].forEach((k) => ($(k).value = ""));
+    ok.textContent = "비밀번호를 변경했어요.";
+  } catch (e) {
+    err.textContent = "변경 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+});
+
+/* 메시지 문구 저장 / 기본값 */
+$("tpl-save-btn").addEventListener("click", () => {
+  const a = $("tpl-in").value.trim();
+  const b = $("tpl-out").value.trim();
+  const err = $("tpl-error");
+  const ok = $("tpl-ok");
+  err.textContent = "";
+  ok.textContent = "";
+  if (!a.includes("{name}") || !b.includes("{name}")) {
+    err.textContent = "문구에 {name}(학생 이름)이 들어 있어야 해요.";
+    return;
+  }
+  if (!writeJSON(settingsKey(currentUser), { inTpl: a, outTpl: b })) {
+    err.textContent = "저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요.";
+    return;
+  }
+  logAction(currentUser, "account", "메시지 문구 변경");
+  ok.textContent = "문구를 저장했어요.";
+});
+
+$("tpl-reset-btn").addEventListener("click", () => {
+  localStorage.removeItem(settingsKey(currentUser));
+  $("tpl-in").value = MESSAGE_TEMPLATE;
+  $("tpl-out").value = OUT_TEMPLATE;
+  $("tpl-error").textContent = "";
+  $("tpl-ok").textContent = "기본 문구로 되돌렸어요.";
+  logAction(currentUser, "account", "메시지 문구를 기본값으로 변경");
+});
+
+/* 백업 파일 받기 */
+$("backup-btn").addEventListener("click", () => {
+  $("backup-ok").textContent = "";
+  $("backup-error").textContent = "";
+  try {
+    const data = {
+      app: "academy-attendance",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      students: getStudents(),
+      attendance: readJSON(attKey(currentUser), [])
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    a.href = url;
+    a.download = `academy-backup-${stamp}.json`;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    logAction(currentUser, "account", "백업 파일 내려받기");
+    $("backup-ok").textContent = "백업 파일을 받았어요. 안전한 곳에 보관해 주세요.";
+  } catch (e) {
+    $("backup-error").textContent = "백업 파일을 만들지 못했어요.";
+  }
+});
+
+/* 백업 불러오기: 현재 데이터에 합치고, 이미 있는 학생은 건너뜁니다. */
+function mergeBackup(data) {
+  if (!data || data.app !== "academy-attendance" || !Array.isArray(data.students)) {
+    throw new Error("형식 오류");
+  }
+  const cur = getStudents();
+  const ids = new Set(cur.map((s) => s.id));
+  let added = 0, skipped = 0;
+
+  data.students.forEach((s) => {
+    if (!s || typeof s.name !== "string" || !s.name.trim()) return;
+    const sp = digitsOnly(String(s.studentPhone || ""));
+    const pp = digitsOnly(String(s.parentPhone || ""));
+    if (!validPhone(sp) || !validPhone(pp)) return;
+    const id = typeof s.id === "string" && s.id ? s.id : newId();
+    if (ids.has(id)) { skipped++; return; }
+    ids.add(id);
+    cur.push({
+      id,
+      name: s.name.trim().slice(0, 30),
+      studentPhone: sp,
+      parentPhone: pp,
+      memo: String(s.memo || "").slice(0, 40)
+    });
+    added++;
+  });
+  if (!saveStudents(cur)) throw new Error("저장 실패");
+
+  const att = readJSON(attKey(currentUser), []);
+  const seen = new Set(att.map((r) => r.t + "|" + r.sid + "|" + r.kind));
+  const validSids = new Set(cur.map((s) => s.id));
+  (Array.isArray(data.attendance) ? data.attendance : []).forEach((r) => {
+    if (!r || typeof r.t !== "string" || isNaN(new Date(r.t))) return;
+    if (!validSids.has(r.sid) || (r.kind !== "in" && r.kind !== "out")) return;
+    const key = r.t + "|" + r.sid + "|" + r.kind;
+    if (seen.has(key)) return;
+    seen.add(key);
+    att.push({ t: r.t, sid: r.sid, name: String(r.name || "").slice(0, 30), kind: r.kind });
+  });
+  att.sort((x, y) => x.t.localeCompare(y.t));
+  writeJSON(attKey(currentUser), att.slice(-ATT_LIMIT));
+  return { added, skipped };
+}
+
+$("restore-btn").addEventListener("click", () => {
+  $("backup-ok").textContent = "";
+  $("backup-error").textContent = "";
+  $("restore-file").click();
+});
+
+$("restore-file").addEventListener("change", () => {
+  const input = $("restore-file");
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const result = mergeBackup(JSON.parse(String(reader.result)));
+      logAction(currentUser, "account", `백업 불러오기: 학생 ${result.added}명 추가`);
+      $("acc-count").textContent = getStudents().length + "명";
+      $("backup-ok").textContent = `학생 ${result.added}명을 불러왔어요.` + (result.skipped ? ` (이미 있는 ${result.skipped}명은 건너뛰었어요)` : "");
+      renderStudents();
+    } catch (e) {
+      $("backup-error").textContent = "이 사이트에서 받은 백업 파일이 아니거나 파일이 손상되었어요.";
+    }
+    input.value = "";
+  };
+  reader.onerror = () => {
+    $("backup-error").textContent = "파일을 읽지 못했어요.";
+    input.value = "";
+  };
+  reader.readAsText(file);
+});
+
+$("acc-delete-btn").addEventListener("click", () => {
+  hide($("acc-delete-btn"));
+  show($("acc-delete-confirm"));
+  $("acc-delete-pw").focus();
+});
+$("acc-delete-no").addEventListener("click", () => {
+  hide($("acc-delete-confirm"));
+  show($("acc-delete-btn"));
+  $("acc-delete-error").textContent = "";
+});
+$("acc-delete-yes").addEventListener("click", async () => {
+  const pw = $("acc-delete-pw").value;
+  const err = $("acc-delete-error");
+  err.textContent = "";
+  const users = readJSON(USERS_KEY, {});
+  const user = users[currentUser];
+  if (!user) { err.textContent = "계정을 찾을 수 없어요."; return; }
+
+  try {
+    const hash = await hashPassword(pw, user.salt);
+    if (hash !== user.hash) { err.textContent = "비밀번호가 맞지 않습니다."; return; }
+    const uid = currentUser;
+    delete users[uid];
+    writeJSON(USERS_KEY, users);
+    localStorage.removeItem(studentsKey(uid));
+    localStorage.removeItem(logKey(uid));
+    localStorage.removeItem(attKey(uid));
+    localStorage.removeItem(settingsKey(uid));
+    localStorage.removeItem(SESSION_KEY);
+    closeAccount();
+    showLoading("탈퇴하는 중...");
+    await delay(700);
+    route();
+    hideLoading();
+    toast("탈퇴가 완료되었어요.");
+  } catch (e) {
+    err.textContent = "탈퇴 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+});
+
+/* ---------- 관리자 모드 ---------- */
+let adminFails = 0;
+let adminLockedUntil = 0;
+
+function openAdminPw() {
+  $("admin-pw").value = "";
+  $("admin-pw-error").textContent = "";
+  show($("admin-pw-modal"));
+  $("admin-pw").focus();
+}
+function closeAdminPw() { hide($("admin-pw-modal")); }
+
+function openAdminWarn() { show($("admin-warn-modal")); }
+function closeAdminWarn() { hide($("admin-warn-modal")); }
+
+$("admin-btn").addEventListener("click", openAdminWarn);
+$("admin-warn-cancel").addEventListener("click", closeAdminWarn);
+$("admin-warn-ok").addEventListener("click", () => {
+  closeAdminWarn();
+  openAdminPw();
+});
+$("admin-pw-cancel").addEventListener("click", closeAdminPw);
+$("admin-pw").addEventListener("keydown", (e) => { if (e.key === "Enter") checkAdminPw(); });
+$("admin-pw-ok").addEventListener("click", checkAdminPw);
+
+async function checkAdminPw() {
+  const err = $("admin-pw-error");
+  err.textContent = "";
+
+  const wait = Math.ceil((adminLockedUntil - Date.now()) / 1000);
+  if (wait > 0) { err.textContent = `잠시 후 다시 시도해 주세요. (${wait}초)`; return; }
+
+  const pw = $("admin-pw").value;
+  if (!pw) { err.textContent = "비밀번호를 입력해 주세요."; return; }
+
+  try {
+    const cred = getAdminCred();
+    const hash = await hashPassword(pw, cred.salt);
+    if (hash !== cred.hash) {
+      adminFails += 1;
+      logAction(currentUser, "account", "관리자 모드 비밀번호 오류");
+      if (adminFails >= 5) {
+        adminFails = 0;
+        adminLockedUntil = Date.now() + 30000;
+        err.textContent = "5번 틀려서 30초 동안 잠겼어요.";
+      } else {
+        err.textContent = "비밀번호가 맞지 않습니다.";
+      }
+      $("admin-pw").value = "";
+      return;
+    }
+    adminFails = 0;
+    logAction(currentUser, "account", "관리자 모드 진입");
+    closeAdminPw();
+    enterAdmin();
+  } catch (e) {
+    err.textContent = "확인 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+}
+
+let logFilter = "all";
+
+function enterAdmin() {
+  adminMode = true;
+  hide($("home-view"));
+  show($("admin-view"));
+  $("admin-who").textContent = currentUser + " 님의 학원 활동";
+  logFilter = "all";
+  ["adm-pw-now", "adm-pw-new", "adm-pw-new2"].forEach((k) => ($(k).value = ""));
+  $("adm-error").textContent = "";
+  $("adm-ok").textContent = "";
+  renderAdmin();
+  window.scrollTo(0, 0);
+}
+
+$("adm-change-btn").addEventListener("click", async () => {
+  const now = $("adm-pw-now").value;
+  const pw = $("adm-pw-new").value;
+  const pw2 = $("adm-pw-new2").value;
+  const err = $("adm-error");
+  const ok = $("adm-ok");
+  err.textContent = "";
+  ok.textContent = "";
+
+  if (!now) { err.textContent = "현재 관리자 비밀번호를 입력해 주세요."; return; }
+  if (pw.length < 6) { err.textContent = "새 비밀번호는 6자 이상으로 입력해 주세요."; return; }
+  if (pw !== pw2) { err.textContent = "새 비밀번호가 서로 다릅니다."; return; }
+  if (pw === now) { err.textContent = "현재 비밀번호와 다른 비밀번호를 입력해 주세요."; return; }
+
+  try {
+    const cred = getAdminCred();
+    const nowHash = await hashPassword(now, cred.salt);
+    if (nowHash !== cred.hash) {
+      logAction(currentUser, "account", "관리자 비밀번호 변경 실패 (현재 비밀번호 불일치)");
+      err.textContent = "현재 관리자 비밀번호가 맞지 않습니다.";
+      renderAdmin();
+      return;
+    }
+    const salt = randomSalt();
+    const hash = await hashPassword(pw, salt);
+    if (!writeJSON(ADMIN_KEY, { salt, hash })) {
+      err.textContent = "저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요.";
+      return;
+    }
+    logAction(currentUser, "account", "관리자 비밀번호 변경");
+    ["adm-pw-now", "adm-pw-new", "adm-pw-new2"].forEach((k) => ($(k).value = ""));
+    ok.textContent = "관리자 비밀번호를 변경했어요. 다음 입장부터 새 비밀번호를 입력해 주세요.";
+    renderAdmin();
+  } catch (e) {
+    err.textContent = "변경 중 문제가 생겼습니다. https 주소 또는 localhost에서 열어 주세요.";
+  }
+});
+
+function exitAdmin() {
+  adminMode = false;
+  hide($("admin-view"));
+  show($("home-view"));
+  renderStudents();
+}
+$("admin-exit-btn").addEventListener("click", exitAdmin);
+
+document.querySelectorAll("#log-filters .chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    logFilter = chip.dataset.filter;
+    renderAdmin();
+  });
+});
+
+function renderAdmin() {
+  const students = getStudents();
+  const logs = readJSON(logKey(currentUser), []);
+
+  /* 가입한 회원 전체 목록 */
+  const users = readJSON(USERS_KEY, {});
+  const ids = Object.keys(users).sort((a, b) => {
+    return (users[a].consentAt || "").localeCompare(users[b].consentAt || "");
+  });
+  $("stat-members").textContent = ids.length;
+  $("admin-members-title").textContent = `가입한 회원 (${ids.length}명)`;
+  const mbox = $("admin-members");
+  mbox.textContent = "";
+  if (ids.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "가입한 회원이 없어요.";
+    mbox.appendChild(empty);
+  } else {
+    ids.forEach((id) => {
+      const u = users[id];
+      const stuCount = readJSON(studentsKey(id), []).length;
+      const memberLogs = readJSON(logKey(id), []);
+      const last = memberLogs.length ? memberLogs[memberLogs.length - 1].t : null;
+
+      const row = document.createElement("div");
+      row.className = "mini-student";
+      const nm = document.createElement("b");
+      nm.textContent = id + (id === currentUser ? " (나)" : "");
+      const joined = document.createElement("div");
+      joined.textContent = "가입: " + (u.consentAt ? formatDateTime(u.consentAt) : "-");
+      const meta = document.createElement("div");
+      meta.textContent = `등록 학생 ${stuCount}명 · 마지막 활동 ${last ? formatDateTime(last) : "-"}`;
+      joined.style.cssText = meta.style.cssText = "font-size:13px;color:#5b6e63";
+      row.appendChild(nm);
+      row.appendChild(joined);
+      row.appendChild(meta);
+      mbox.appendChild(row);
+    });
+  }
+
+  $("stat-students").textContent = students.length;
+  $("stat-today").textContent = logs.filter((l) => (l.text.startsWith("등원 메시지 작성") || l.text.startsWith("등교 메시지 작성")) && sameDay(l.t)).length;
+  $("stat-total").textContent = logs.length;
+
+  document.querySelectorAll("#log-filters .chip").forEach((chip) => {
+    chip.setAttribute("aria-pressed", String(chip.dataset.filter === logFilter));
+  });
+
+  const box = $("log-list");
+  box.textContent = "";
+  const shown = logs.filter((l) => logFilter === "all" || l.type === logFilter).slice().reverse();
+
+  if (shown.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "아직 기록된 활동이 없어요.";
+    box.appendChild(empty);
+  } else {
+    shown.forEach((l) => {
+      const item = document.createElement("div");
+      item.className = "log-item " + l.type;
+      const time = document.createElement("div");
+      time.className = "log-time";
+      time.textContent = formatDateTime(l.t);
+      const text = document.createElement("div");
+      text.className = "log-text";
+      text.textContent = l.text;
+      item.appendChild(time);
+      item.appendChild(text);
+      box.appendChild(item);
+    });
+  }
+
+  $("admin-students-title").textContent = `등록된 학생 (${students.length}명)`;
+  const sbox = $("admin-students");
+  sbox.textContent = "";
+  if (students.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "등록된 학생이 없어요.";
+    sbox.appendChild(empty);
+  } else {
+    students.forEach((s) => {
+      const row = document.createElement("div");
+      row.className = "mini-student";
+      const nm = document.createElement("b");
+      nm.textContent = s.name;
+      const ph = document.createElement("span");
+      ph.textContent = `  학생 ${formatPhone(s.studentPhone)} · 부모님 ${formatPhone(s.parentPhone)}`;
+      row.appendChild(nm);
+      row.appendChild(ph);
+      sbox.appendChild(row);
+    });
+  }
+}
+
+/* 바깥 영역을 누르면 닫기, ESC로 닫기 */
+[
+  ["add-modal", closeAdd],
+  ["menu-modal", closeMenu],
+  ["account-modal", closeAccount],
+  ["admin-warn-modal", closeAdminWarn],
+  ["admin-pw-modal", closeAdminPw]
+].forEach(([id, fn]) => {
+  $(id).addEventListener("click", (e) => { if (e.target === $(id)) fn(); });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeAdd(); closeMenu(); closeAccount(); closeAdminWarn(); closeAdminPw(); }
+});
+
+/* 시작: 로딩 화면을 잠깐 보여준 뒤 화면을 띄웁니다. */
+(async function start() {
+  // 브라우저가 저장 공간을 임의로 지우지 않도록 요청합니다. (로그인 유지에 도움)
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  showLoading("불러오는 중...");
+  await delay(1000);
+  route();
+  hideLoading();
+})();
+</script>
+</body>
+</html>
